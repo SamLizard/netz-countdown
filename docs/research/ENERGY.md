@@ -24,6 +24,9 @@ iOS facts that matter:
 - A web page cannot change screen brightness. There is no Web API for it.
 - Wake Lock works in Home Screen apps since iOS 18.4 [9]. Its cost is simply "the screen stays on" [10]. The alternative
   (auto-lock) saves the most power but defeats the purpose. Keep the lock, but make what is shown cheap.
+  The saved setting is not a browser grant. The app requests a lock on launch and retries on a real tap if necessary:
+  WebKit can require [transient user activation](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/screen-wake-lock/WakeLock.cpp).
+  An active lock has no renewal interval; the app holds it until the browser releases it or it is no longer needed.
 - When the app is hidden or the phone locks, iOS suspends JS. No ticking happens, but the code must resync on return.
 - In Low Power Mode, Safari delays/coalesces timers and caps `requestAnimationFrame` (and CSS animations) at 30 fps [11][12].
   Timers may fire late, so always compute from `Date.now()`, never count ticks.

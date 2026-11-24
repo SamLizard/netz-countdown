@@ -10,10 +10,12 @@ const MAX_RETRIES = 3;
 export function useWakeLock(enabled: Ref<boolean>) {
   const supported = typeof navigator !== 'undefined' && typeof navigator.wakeLock?.request === 'function';
   const active = ref(false);
+  const permissionDenied = ref(false);
   let sentinel: WakeLockSentinel | null = null;
   let mounted = false;
   let generation = 0;
   let requestTimer: number | undefined;
+  let requestFromGesture = false;
   let retryTimer: number | undefined;
   let retries = 0;
   let lostFocus = false;
@@ -35,22 +37,28 @@ export function useWakeLock(enabled: Ref<boolean>) {
   function clearRequest() {
     window.clearTimeout(requestTimer);
     requestTimer = undefined;
+    requestFromGesture = false;
   }
 
   function releaseLock(lock: WakeLockSentinel) {
     if (!lock.released) void lock.release().catch(error => console.warn('Screen wake lock release failed', error));
   }
 
-  async function acquire() {
-    if (!canAcquire() || requestTimer !== undefined || (sentinel && !sentinel.released)) return;
+  async function acquire(fromGesture = false) {
+    if (!canAcquire() || (sentinel && !sentinel.released)) return;
+    if (permissionDenied.value && !fromGesture) return;
+    if (requestTimer !== undefined && (!fromGesture || requestFromGesture)) return;
+    clearRequest();
     sentinel = null;
     active.value = false;
+    requestFromGesture = fromGesture;
     const request = ++generation;
     // A request interrupted by iOS suspension may never settle.
     requestTimer = window.setTimeout(() => {
       generation++;
       clearRequest();
-      retry('Request timed out');
+      if (permissionDenied.value) console.warn('Screen wake lock retry timed out');
+      else retry('Request timed out');
     }, REQUEST_TIMEOUT_MS);
     try {
       const lock = await navigator.wakeLock.request('screen');
@@ -59,6 +67,7 @@ export function useWakeLock(enabled: Ref<boolean>) {
         return;
       }
       clearRequest();
+      permissionDenied.value = false;
       if (lock.released) {
         retry('Browser returned a released lock');
         return;
@@ -72,7 +81,13 @@ export function useWakeLock(enabled: Ref<boolean>) {
         retry('Browser released the lock');
       }, { once: true });
     } catch (error) {
-      if (request === generation) retry(error);
+      if (request !== generation) return;
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        permissionDenied.value = true;
+        console.warn('Screen wake lock permission denied', error);
+      } else {
+        retry(error);
+      }
     } finally {
       if (request === generation) clearRequest();
     }
@@ -101,21 +116,31 @@ export function useWakeLock(enabled: Ref<boolean>) {
     else release();
   }
 
+  function onClick(event: MouseEvent) {
+    if (!event.isTrusted || navigator.userActivation?.isActive === false || !canAcquire()) return;
+    cancelRetry();
+    retries = 0;
+    // Call request before yielding; on touchscreens pointerdown does not grant transient activation.
+    void acquire(true);
+  }
+
   function onBlur() {
     lostFocus = true;
   }
 
   function onFocus() {
-    // A foreground return without a visibility event can leave a stale sentinel.
     if (lostFocus) release();
     sync();
   }
 
-  watch(enabled, sync);
+  watch(enabled, (value) => {
+    if (!value) permissionDenied.value = false;
+    sync();
+  });
   onMounted(() => {
     mounted = true;
     document.addEventListener('visibilitychange', sync);
-    document.addEventListener('pointerdown', sync);
+    document.addEventListener('click', onClick, { capture: true });
     window.addEventListener('pageshow', sync);
     window.addEventListener('blur', onBlur);
     window.addEventListener('focus', onFocus);
@@ -126,7 +151,7 @@ export function useWakeLock(enabled: Ref<boolean>) {
   onUnmounted(() => {
     mounted = false;
     document.removeEventListener('visibilitychange', sync);
-    document.removeEventListener('pointerdown', sync);
+    document.removeEventListener('click', onClick, { capture: true });
     window.removeEventListener('pageshow', sync);
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
@@ -134,5 +159,5 @@ export function useWakeLock(enabled: Ref<boolean>) {
     release();
   });
 
-  return { supported, active };
+  return { supported, active, permissionDenied };
 }

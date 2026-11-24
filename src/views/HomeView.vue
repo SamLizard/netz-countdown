@@ -64,7 +64,13 @@
 
     <SleepOverlay v-if="asleep" @wake="activity.touch" />
 
-    <SettingsDialog v-model="settingsOpen" :now="now" :wake-lock-supported="wakeLock.supported" :wake-lock-active="wakeLock.active.value" />
+    <SettingsDialog
+      v-model="settingsOpen"
+      :now="now"
+      :wake-lock-supported="wakeLock.supported"
+      :wake-lock-active="wakeLock.active.value"
+      :wake-lock-denied="wakeLock.permissionDenied.value"
+    />
   </v-main>
 </template>
 

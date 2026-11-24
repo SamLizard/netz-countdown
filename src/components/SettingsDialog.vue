@@ -14,7 +14,12 @@
         <CalendarSection :now="now" class="settings-section" />
         <StepsSettingsSection class="settings-section" />
         <DisplaySettings />
-        <ScreenSettings :wake-lock-supported="wakeLockSupported" :wake-lock-active="wakeLockActive" :has-calendar="calendar.hasData" />
+        <ScreenSettings
+          :wake-lock-supported="wakeLockSupported"
+          :wake-lock-active="wakeLockActive"
+          :wake-lock-denied="wakeLockDenied"
+          :has-calendar="calendar.hasData"
+        />
 
         <template v-if="!isStandalone">
           <v-btn block color="primary" variant="tonal" :prepend-icon="mdiCellphoneArrowDown" @click="guideOpen = true">
@@ -39,7 +44,7 @@ import LanguageSelection from './LanguageSelection.vue';
 import ScreenSettings from './ScreenSettings.vue';
 import StepsSettingsSection from './steps/StepsSettingsSection.vue';
 
-defineProps<{ now: Date; wakeLockSupported: boolean; wakeLockActive: boolean }>();
+defineProps<{ now: Date; wakeLockSupported: boolean; wakeLockActive: boolean; wakeLockDenied: boolean }>();
 const open = defineModel<boolean>({ required: true });
 
 const calendar = useCalendarStore();
