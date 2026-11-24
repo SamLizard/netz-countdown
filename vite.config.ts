@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
@@ -8,9 +9,25 @@ import { VitePWA } from 'vite-plugin-pwa';
 // GitHub Pages serves the app from https://<user>.github.io/<repo>/
 const BASE = '/netz-countdown/';
 
+function buildId(): string {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: fileURLToPath(new URL('.', import.meta.url)),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe']
+    }).trim();
+  } catch (error) {
+    console.warn('Git revision unavailable; using the build timestamp instead.', error);
+    return new Date().toISOString();
+  }
+}
+
 // Same base for dev, build and preview, so local tests use the same URLs as GitHub Pages.
-export default defineConfig(() => ({
+export default defineConfig(({ command }) => ({
   base: BASE,
+  define: {
+    __APP_BUILD__: JSON.stringify(command === 'build' ? buildId() : 'dev')
+  },
   plugins: [
     vue(),
     vuetify({ autoImport: true }),

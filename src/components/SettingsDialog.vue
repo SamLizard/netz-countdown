@@ -26,6 +26,9 @@
             {{ $t('install.open') }}
           </v-btn>
         </template>
+        <p class="text-caption text-medium-emphasis">
+          {{ $t('settings.build') }} <bdi dir="ltr">{{ build }}</bdi>
+        </p>
       </v-card-text>
     </v-card>
   </v-dialog>
@@ -44,12 +47,15 @@ import LanguageSelection from './LanguageSelection.vue';
 import ScreenSettings from './ScreenSettings.vue';
 import StepsSettingsSection from './steps/StepsSettingsSection.vue';
 
+declare const __APP_BUILD__: string;
+
 defineProps<{ now: Date; wakeLockSupported: boolean; wakeLockActive: boolean; wakeLockDenied: boolean }>();
 const open = defineModel<boolean>({ required: true });
 
 const calendar = useCalendarStore();
 const { isStandalone } = useInstallPrompt();
 const guideOpen = ref(false);
+const build = __APP_BUILD__;
 </script>
 
 <style scoped>

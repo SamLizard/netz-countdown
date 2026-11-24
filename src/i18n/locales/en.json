@@ -153,6 +153,7 @@
     "open": "Open settings",
     "display": "Countdown display",
     "savedAutomatically": "Changes save automatically",
+    "build": "Build:",
     "languageLabel": "Language",
     "appearance": "Countdown colors",
     "digitsOnBlack": "Colored digits on black",

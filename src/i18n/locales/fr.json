@@ -153,6 +153,7 @@
     "open": "Ouvrir les réglages",
     "display": "Affichage du compte à rebours",
     "savedAutomatically": "Enregistrement automatique",
+    "build": "Version :",
     "languageLabel": "Langue",
     "appearance": "Couleurs du compte à rebours",
     "digitsOnBlack": "Chiffres colorés sur fond noir",

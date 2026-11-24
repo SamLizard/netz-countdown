@@ -2,6 +2,8 @@ import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
 
 const REQUEST_TIMEOUT_MS = 2000;
 const MAX_RETRIES = 3;
+const LAUNCH_SETTLE_MS = 2500;
+const RELEASE_GAP_MS = 400;
 
 /**
  * Keeps the screen on while `enabled` is true and the page is visible.
@@ -19,6 +21,9 @@ export function useWakeLock(enabled: Ref<boolean>) {
   let retryTimer: number | undefined;
   let retries = 0;
   let lostFocus = false;
+  let resetAfterLaunch = false;
+  let launchTimer: number | undefined;
+  let rearmTimer: number | undefined;
 
   const canAcquire = () => mounted && supported && enabled.value && document.visibilityState === 'visible';
 
@@ -45,7 +50,7 @@ export function useWakeLock(enabled: Ref<boolean>) {
   }
 
   async function acquire(fromGesture = false) {
-    if (!canAcquire() || (sentinel && !sentinel.released)) return;
+    if (!canAcquire() || rearmTimer !== undefined || (sentinel && !sentinel.released)) return;
     if (permissionDenied.value && !fromGesture) return;
     if (requestTimer !== undefined && (!fromGesture || requestFromGesture)) return;
     clearRequest();
@@ -78,8 +83,11 @@ export function useWakeLock(enabled: Ref<boolean>) {
         if (sentinel !== lock) return;
         sentinel = null;
         active.value = false;
+        window.clearTimeout(launchTimer);
+        launchTimer = undefined;
         retry('Browser released the lock');
       }, { once: true });
+      if (resetAfterLaunch) scheduleLaunchReset(lock);
     } catch (error) {
       if (request !== generation) return;
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
@@ -102,11 +110,30 @@ export function useWakeLock(enabled: Ref<boolean>) {
     generation++;
     clearRequest();
     cancelRetry();
+    window.clearTimeout(launchTimer);
+    window.clearTimeout(rearmTimer);
+    launchTimer = undefined;
+    rearmTimer = undefined;
     lostFocus = false;
     const lock = sentinel;
     sentinel = null;
     active.value = false;
     if (lock) releaseLock(lock);
+  }
+
+  function scheduleLaunchReset(lock: WakeLockSentinel) {
+    // Match the off/on sequence reported to work after iOS Home Screen launch.
+    // Leave time for the platform to process the release before requesting again.
+    launchTimer = window.setTimeout(() => {
+      launchTimer = undefined;
+      if (!canAcquire() || sentinel !== lock || lock.released) return;
+      resetAfterLaunch = false;
+      release();
+      rearmTimer = window.setTimeout(() => {
+        rearmTimer = undefined;
+        sync();
+      }, RELEASE_GAP_MS);
+    }, LAUNCH_SETTLE_MS);
   }
 
   function sync() {
@@ -129,16 +156,21 @@ export function useWakeLock(enabled: Ref<boolean>) {
   }
 
   function onFocus() {
-    if (lostFocus) release();
+    if (lostFocus && rearmTimer === undefined) release();
+    lostFocus = false;
     sync();
   }
 
   watch(enabled, (value) => {
-    if (!value) permissionDenied.value = false;
+    if (!value) {
+      permissionDenied.value = false;
+      resetAfterLaunch = false;
+    }
     sync();
   });
   onMounted(() => {
     mounted = true;
+    resetAfterLaunch = enabled.value && 'standalone' in navigator && navigator.standalone === true;
     document.addEventListener('visibilitychange', sync);
     document.addEventListener('click', onClick, { capture: true });
     window.addEventListener('pageshow', sync);
