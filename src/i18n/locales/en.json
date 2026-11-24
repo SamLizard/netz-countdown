@@ -165,6 +165,7 @@
     "wakeLockNeedsCalendar": "Available after you import a calendar.",
     "wakeLockActive": "Active — the browser granted a request to keep the screen on.",
     "wakeLockDenied": "Your device didn’t allow the app to keep the screen on. Tap the countdown to try again.",
+    "wakeLockDiagnostics": "Screen wake-lock diagnostics",
     "wakeLockInactive": "Not active right now. If the screen keeps locking, check your device’s Auto-Lock setting.",
     "noSunriseToday": "This calendar has no sunrise time for today.",
     "blackBackground": "Black background",

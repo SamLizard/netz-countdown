@@ -2,8 +2,6 @@ import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
 
 const REQUEST_TIMEOUT_MS = 2000;
 const MAX_RETRIES = 3;
-const LAUNCH_SETTLE_MS = 2500;
-const RELEASE_GAP_MS = 400;
 
 /**
  * Keeps the screen on while `enabled` is true and the page is visible.
@@ -13,6 +11,8 @@ export function useWakeLock(enabled: Ref<boolean>) {
   const supported = typeof navigator !== 'undefined' && typeof navigator.wakeLock?.request === 'function';
   const active = ref(false);
   const permissionDenied = ref(false);
+  const trace = ref<string[]>([]);
+  const started = performance.now();
   let sentinel: WakeLockSentinel | null = null;
   let mounted = false;
   let generation = 0;
@@ -21,9 +21,13 @@ export function useWakeLock(enabled: Ref<boolean>) {
   let retryTimer: number | undefined;
   let retries = 0;
   let lostFocus = false;
-  let resetAfterLaunch = false;
-  let launchTimer: number | undefined;
-  let rearmTimer: number | undefined;
+  let rearmOnFirstTap = false;
+  let rearming = false;
+
+  function record(event: string) {
+    const elapsed = ((performance.now() - started) / 1000).toFixed(1);
+    trace.value = [...trace.value.slice(-15), `${elapsed}s ${event}`];
+  }
 
   const canAcquire = () => mounted && supported && enabled.value && document.visibilityState === 'visible';
 
@@ -50,7 +54,7 @@ export function useWakeLock(enabled: Ref<boolean>) {
   }
 
   async function acquire(fromGesture = false) {
-    if (!canAcquire() || rearmTimer !== undefined || (sentinel && !sentinel.released)) return;
+    if (!canAcquire() || rearming || (sentinel && !sentinel.released)) return;
     if (permissionDenied.value && !fromGesture) return;
     if (requestTimer !== undefined && (!fromGesture || requestFromGesture)) return;
     clearRequest();
@@ -58,10 +62,12 @@ export function useWakeLock(enabled: Ref<boolean>) {
     active.value = false;
     requestFromGesture = fromGesture;
     const request = ++generation;
+    record(fromGesture ? 'request: gesture' : 'request: automatic');
     // A request interrupted by iOS suspension may never settle.
     requestTimer = window.setTimeout(() => {
       generation++;
       clearRequest();
+      record('timeout');
       if (permissionDenied.value) console.warn('Screen wake lock retry timed out');
       else retry('Request timed out');
     }, REQUEST_TIMEOUT_MS);
@@ -74,22 +80,24 @@ export function useWakeLock(enabled: Ref<boolean>) {
       clearRequest();
       permissionDenied.value = false;
       if (lock.released) {
+        record('already released');
         retry('Browser returned a released lock');
         return;
       }
       sentinel = lock;
       active.value = true;
+      if (fromGesture) rearmOnFirstTap = false;
+      record('granted');
       lock.addEventListener('release', () => {
         if (sentinel !== lock) return;
         sentinel = null;
         active.value = false;
-        window.clearTimeout(launchTimer);
-        launchTimer = undefined;
-        retry('Browser released the lock');
+        record(rearming ? 'released for gesture' : 'released by browser');
+        if (!rearming) retry('Browser released the lock');
       }, { once: true });
-      if (resetAfterLaunch) scheduleLaunchReset(lock);
     } catch (error) {
       if (request !== generation) return;
+      record(`request failed: ${error instanceof DOMException ? error.name : 'unknown'}`);
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
         permissionDenied.value = true;
         console.warn('Screen wake lock permission denied', error);
@@ -110,30 +118,15 @@ export function useWakeLock(enabled: Ref<boolean>) {
     generation++;
     clearRequest();
     cancelRetry();
-    window.clearTimeout(launchTimer);
-    window.clearTimeout(rearmTimer);
-    launchTimer = undefined;
-    rearmTimer = undefined;
+    rearming = false;
     lostFocus = false;
     const lock = sentinel;
     sentinel = null;
     active.value = false;
-    if (lock) releaseLock(lock);
-  }
-
-  function scheduleLaunchReset(lock: WakeLockSentinel) {
-    // Match the off/on sequence reported to work after iOS Home Screen launch.
-    // Leave time for the platform to process the release before requesting again.
-    launchTimer = window.setTimeout(() => {
-      launchTimer = undefined;
-      if (!canAcquire() || sentinel !== lock || lock.released) return;
-      resetAfterLaunch = false;
-      release();
-      rearmTimer = window.setTimeout(() => {
-        rearmTimer = undefined;
-        sync();
-      }, RELEASE_GAP_MS);
-    }, LAUNCH_SETTLE_MS);
+    if (lock && !lock.released) {
+      record('release requested');
+      releaseLock(lock);
+    }
   }
 
   function sync() {
@@ -143,12 +136,43 @@ export function useWakeLock(enabled: Ref<boolean>) {
     else release();
   }
 
-  function onClick(event: MouseEvent) {
+  async function onClick(event: MouseEvent) {
     if (!event.isTrusted || navigator.userActivation?.isActive === false || !canAcquire()) return;
+    if (rearming) return;
     cancelRetry();
     retries = 0;
-    // Call request before yielding; on touchscreens pointerdown does not grant transient activation.
+    const lock = sentinel;
+    if (rearmOnFirstTap && lock && !lock.released) {
+      // Unlike an automatic retry, a real tap can replace a launch lock even if iOS still reports it held.
+      rearming = true;
+      const request = ++generation;
+      record('gesture: release launch lock');
+      try {
+        await lock.release();
+      } catch (error) {
+        if (request === generation) {
+          rearming = false;
+          record('gesture: release failed');
+        }
+        console.warn('Screen wake lock release failed', error);
+        return;
+      }
+      if (request !== generation) return;
+      rearming = false;
+      if (sentinel === lock) sentinel = null;
+      active.value = false;
+    }
     void acquire(true);
+  }
+
+  function onVisibility() {
+    record(`visibility: ${document.visibilityState}; ${active.value ? 'held' : 'not held'}`);
+    sync();
+  }
+
+  function onPageHide() {
+    record(`pagehide; ${active.value ? 'held' : 'not held'}`);
+    release();
   }
 
   function onBlur() {
@@ -156,40 +180,42 @@ export function useWakeLock(enabled: Ref<boolean>) {
   }
 
   function onFocus() {
-    if (lostFocus && rearmTimer === undefined) release();
+    if (lostFocus && !rearming) release();
     lostFocus = false;
     sync();
   }
 
   watch(enabled, (value) => {
+    record(value ? 'wake lock enabled' : 'wake lock disabled');
     if (!value) {
       permissionDenied.value = false;
-      resetAfterLaunch = false;
+      rearmOnFirstTap = false;
     }
     sync();
   });
   onMounted(() => {
     mounted = true;
-    resetAfterLaunch = enabled.value && 'standalone' in navigator && navigator.standalone === true;
-    document.addEventListener('visibilitychange', sync);
+    rearmOnFirstTap = enabled.value && 'standalone' in navigator && navigator.standalone === true;
+    record(`launch: ${enabled.value ? 'enabled' : 'disabled'}; ${document.visibilityState}`);
+    document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('click', onClick, { capture: true });
     window.addEventListener('pageshow', sync);
     window.addEventListener('blur', onBlur);
     window.addEventListener('focus', onFocus);
-    window.addEventListener('pagehide', release);
+    window.addEventListener('pagehide', onPageHide);
     sync();
   });
 
   onUnmounted(() => {
     mounted = false;
-    document.removeEventListener('visibilitychange', sync);
+    document.removeEventListener('visibilitychange', onVisibility);
     document.removeEventListener('click', onClick, { capture: true });
     window.removeEventListener('pageshow', sync);
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
-    window.removeEventListener('pagehide', release);
+    window.removeEventListener('pagehide', onPageHide);
     release();
   });
 
-  return { supported, active, permissionDenied };
+  return { supported, active, permissionDenied, trace };
 }

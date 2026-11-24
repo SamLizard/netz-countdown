@@ -26,10 +26,10 @@ iOS facts that matter:
   (auto-lock) saves the most power but defeats the purpose. Keep the lock, but make what is shown cheap.
   The saved setting is not a browser grant. The app requests a lock on launch and retries on a real tap if necessary:
   WebKit can require [transient user activation](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/screen-wake-lock/WakeLock.cpp).
-  When launched with keep-awake enabled, iOS Home Screen installs also do one startup reset: release the initial lock
-  and leave a brief gap before reacquiring it, matching the off/on action that worked on the reported device. This is
-  a workaround, not a way to override iOS power policy: the [Wake Lock specification](https://www.w3.org/TR/screen-wake-lock/)
-  allows a browser to ignore requests during power saving even when the API reports success. There is no renewal interval.
+  If the browser already reported a launch lock, an iOS Home Screen install replaces it on the first real tap instead
+  of treating that tap as a no-op. The [Wake Lock specification](https://www.w3.org/TR/screen-wake-lock/) allows a browser
+  to ignore requests during power saving even when the API reports success. There is no renewal interval. Settings can
+  show a short in-memory trace of request, release and visibility events for the current launch.
 - When the app is hidden or the phone locks, iOS suspends JS. No ticking happens, but the code must resync on return.
 - In Low Power Mode, Safari delays/coalesces timers and caps `requestAnimationFrame` (and CSS animations) at 30 fps [11][12].
   Timers may fire late, so always compute from `Date.now()`, never count ticks.

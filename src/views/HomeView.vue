@@ -70,6 +70,7 @@
       :wake-lock-supported="wakeLock.supported"
       :wake-lock-active="wakeLock.active.value"
       :wake-lock-denied="wakeLock.permissionDenied.value"
+      :wake-lock-trace="wakeLock.trace.value"
     />
   </v-main>
 </template>

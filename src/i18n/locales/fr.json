@@ -165,6 +165,7 @@
     "wakeLockNeedsCalendar": "Disponible après l’importation d’un calendrier.",
     "wakeLockActive": "Actif : le navigateur a accepté de garder l’écran allumé.",
     "wakeLockDenied": "L’appareil n’a pas autorisé l’application à garder l’écran allumé. Touchez le compte à rebours pour réessayer.",
+    "wakeLockDiagnostics": "Diagnostic du maintien de l’écran allumé",
     "wakeLockInactive": "Inactif pour le moment. Si l’écran se verrouille, vérifiez le verrouillage automatique de l’appareil.",
     "noSunriseToday": "Ce calendrier ne contient pas d’heure du netz pour aujourd’hui.",
     "blackBackground": "Fond noir",

@@ -31,6 +31,10 @@
         class="mt-3"
       />
     </details>
+    <details v-if="wakeLockSupported" class="advanced mt-4">
+      <summary>{{ $t('settings.wakeLockDiagnostics') }}</summary>
+      <pre class="wake-lock-trace text-caption" dir="ltr">{{ wakeLockTrace.join('\n') }}</pre>
+    </details>
   </section>
 </template>
 
@@ -40,7 +44,13 @@ import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@/stores/settings';
 import RefreshRateField from './RefreshRateField.vue';
 
-const props = defineProps<{ wakeLockSupported: boolean; wakeLockActive: boolean; wakeLockDenied: boolean; hasCalendar: boolean }>();
+const props = defineProps<{
+  wakeLockSupported: boolean;
+  wakeLockActive: boolean;
+  wakeLockDenied: boolean;
+  wakeLockTrace: string[];
+  hasCalendar: boolean;
+}>();
 const settings = useSettingsStore();
 const { t } = useI18n();
 const wakeLockHint = computed(() => {
@@ -66,5 +76,10 @@ const finalOptions = computed(() => [5, 10, 20, 30, 60, 120, 300, 600, 900, 1800
   cursor: pointer;
   padding-block: 0.75rem;
   min-block-size: 44px;
+}
+
+.wake-lock-trace {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>

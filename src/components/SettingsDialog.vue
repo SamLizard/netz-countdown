@@ -18,6 +18,7 @@
           :wake-lock-supported="wakeLockSupported"
           :wake-lock-active="wakeLockActive"
           :wake-lock-denied="wakeLockDenied"
+          :wake-lock-trace="wakeLockTrace"
           :has-calendar="calendar.hasData"
         />
 
@@ -49,7 +50,13 @@ import StepsSettingsSection from './steps/StepsSettingsSection.vue';
 
 declare const __APP_BUILD__: string;
 
-defineProps<{ now: Date; wakeLockSupported: boolean; wakeLockActive: boolean; wakeLockDenied: boolean }>();
+defineProps<{
+  now: Date;
+  wakeLockSupported: boolean;
+  wakeLockActive: boolean;
+  wakeLockDenied: boolean;
+  wakeLockTrace: string[];
+}>();
 const open = defineModel<boolean>({ required: true });
 
 const calendar = useCalendarStore();
