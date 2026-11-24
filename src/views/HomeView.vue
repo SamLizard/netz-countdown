@@ -21,6 +21,15 @@
         </v-dialog>
 
         <v-btn
+          v-if="wakeLock.showPrompt.value"
+          class="home__wake-prompt"
+          color="primary"
+          variant="tonal"
+          @click="wakeLock.activate"
+        >
+          {{ $t('settings.wakeLockAction') }}
+        </v-btn>
+        <v-btn
           class="home__settings"
           :class="{ 'home__settings--dim': dimmed }"
           :icon="mdiCogOutline"
@@ -196,6 +205,25 @@ const wakeLock = useWakeLock(keepAwake);
 .home__settings {
   flex: none;
   opacity: 0.8;
+}
+
+.home__wake-prompt {
+  align-self: flex-start;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  block-size: auto;
+  padding: 0.375rem clamp(0.5rem, 2vw, 1rem);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.home__wake-prompt :deep(.v-btn__content) {
+  display: block;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .home__settings--dim:not(:focus-visible) {

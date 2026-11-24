@@ -27,7 +27,9 @@ iOS facts that matter:
   The saved setting is not a browser grant. The app requests a lock on launch and retries on a real tap if necessary:
   WebKit can require [transient user activation](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/screen-wake-lock/WakeLock.cpp).
   If the browser already reported a launch lock, an iOS Home Screen install replaces it on the first real tap instead
-  of treating that tap as a no-op. The [Wake Lock specification](https://www.w3.org/TR/screen-wake-lock/) allows a browser
+  of treating that tap as a no-op. When keep-awake is enabled, the countdown header offers a one-tap button until
+  the gesture request succeeds on a fresh iOS Home Screen launch, or if a request was denied. The
+  [Wake Lock specification](https://www.w3.org/TR/screen-wake-lock/) allows a browser
   to ignore requests during power saving even when the API reports success. There is no renewal interval. Settings can
   show a short in-memory trace of request, release and visibility events for the current launch.
 - When the app is hidden or the phone locks, iOS suspends JS. No ticking happens, but the code must resync on return.

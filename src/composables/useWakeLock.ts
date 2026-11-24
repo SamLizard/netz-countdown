@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
 
 const REQUEST_TIMEOUT_MS = 2000;
 const MAX_RETRIES = 3;
@@ -21,8 +21,9 @@ export function useWakeLock(enabled: Ref<boolean>) {
   let retryTimer: number | undefined;
   let retries = 0;
   let lostFocus = false;
-  let rearmOnFirstTap = false;
+  const rearmOnFirstTap = ref(false);
   let rearming = false;
+  const showPrompt = computed(() => supported && enabled.value && (rearmOnFirstTap.value || permissionDenied.value));
 
   function record(event: string) {
     const elapsed = ((performance.now() - started) / 1000).toFixed(1);
@@ -86,7 +87,7 @@ export function useWakeLock(enabled: Ref<boolean>) {
       }
       sentinel = lock;
       active.value = true;
-      if (fromGesture) rearmOnFirstTap = false;
+      if (fromGesture) rearmOnFirstTap.value = false;
       record('granted');
       lock.addEventListener('release', () => {
         if (sentinel !== lock) return;
@@ -136,13 +137,13 @@ export function useWakeLock(enabled: Ref<boolean>) {
     else release();
   }
 
-  async function onClick(event: MouseEvent) {
+  async function activate(event: MouseEvent) {
     if (!event.isTrusted || navigator.userActivation?.isActive === false || !canAcquire()) return;
-    if (rearming) return;
+    if (rearming || requestFromGesture) return;
     cancelRetry();
     retries = 0;
     const lock = sentinel;
-    if (rearmOnFirstTap && lock && !lock.released) {
+    if (rearmOnFirstTap.value && lock && !lock.released) {
       // Unlike an automatic retry, a real tap can replace a launch lock even if iOS still reports it held.
       rearming = true;
       const request = ++generation;
@@ -189,16 +190,16 @@ export function useWakeLock(enabled: Ref<boolean>) {
     record(value ? 'wake lock enabled' : 'wake lock disabled');
     if (!value) {
       permissionDenied.value = false;
-      rearmOnFirstTap = false;
+      rearmOnFirstTap.value = false;
     }
     sync();
   });
   onMounted(() => {
     mounted = true;
-    rearmOnFirstTap = enabled.value && 'standalone' in navigator && navigator.standalone === true;
+    rearmOnFirstTap.value = enabled.value && 'standalone' in navigator && navigator.standalone === true;
     record(`launch: ${enabled.value ? 'enabled' : 'disabled'}; ${document.visibilityState}`);
     document.addEventListener('visibilitychange', onVisibility);
-    document.addEventListener('click', onClick, { capture: true });
+    document.addEventListener('click', activate, { capture: true });
     window.addEventListener('pageshow', sync);
     window.addEventListener('blur', onBlur);
     window.addEventListener('focus', onFocus);
@@ -209,7 +210,7 @@ export function useWakeLock(enabled: Ref<boolean>) {
   onUnmounted(() => {
     mounted = false;
     document.removeEventListener('visibilitychange', onVisibility);
-    document.removeEventListener('click', onClick, { capture: true });
+    document.removeEventListener('click', activate, { capture: true });
     window.removeEventListener('pageshow', sync);
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
@@ -217,5 +218,5 @@ export function useWakeLock(enabled: Ref<boolean>) {
     release();
   });
 
-  return { supported, active, permissionDenied, trace };
+  return { supported, active, permissionDenied, trace, showPrompt, activate };
 }
