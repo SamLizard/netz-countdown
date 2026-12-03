@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue';
-import { useCalendarStore } from '@/stores/calendar';
+import { useSunriseStore } from '@/stores/sunrise';
 import { useSettingsStore } from '@/stores/settings';
 import { useStepsStore } from '@/stores/steps';
 import { currentIndex, resolvePlan } from '@/services/steps';
@@ -10,12 +10,12 @@ import { currentIndex, resolvePlan } from '@/services/steps';
  * With no extra steps the plan is the single sunrise step, i.e. the original countdown.
  */
 export function useStepPlan(now: Ref<Date>) {
-  const calendar = useCalendarStore();
+  const sunriseStore = useSunriseStore();
   const settings = useSettingsStore();
   const steps = useStepsStore();
 
   const resolved = computed(() =>
-    calendar.calendar ? resolvePlan(calendar.calendar.data, steps.list, now.value, settings.warningMinutes * 60) : null
+    resolvePlan(sunriseStore.source, steps.list, now.value, settings.warningMinutes * 60)
   );
   const plan = computed(() => resolved.value?.plan ?? []);
 
@@ -32,6 +32,8 @@ export function useStepPlan(now: Ref<Date>) {
     liveStep,
     lastStep,
     sunrise: computed(() => resolved.value?.sunrise ?? null),
-    hebrewDate: computed(() => resolved.value?.hebrewDate)
+    hebrewDate: computed(() => resolved.value?.hebrewDate),
+    /** Today's (or tomorrow's) sunrise was typed by the user. */
+    edited: computed(() => resolved.value?.edited ?? false)
   };
 }

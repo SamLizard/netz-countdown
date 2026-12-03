@@ -31,6 +31,7 @@
         class="mt-3"
       />
     </details>
+    <ProfileLinkSwitch group="battery" class="mt-2" />
   </section>
 </template>
 
@@ -39,14 +40,15 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@/stores/settings';
 import RefreshRateField from './RefreshRateField.vue';
+import ProfileLinkSwitch from './profiles/ProfileLinkSwitch.vue';
 
-const props = defineProps<{ wakeLockSupported: boolean; wakeLockActive: boolean; hasCalendar: boolean }>();
+const props = defineProps<{ wakeLockSupported: boolean; wakeLockActive: boolean; hasTarget: boolean }>();
 const settings = useSettingsStore();
 const { t } = useI18n();
 const wakeLockHint = computed(() => {
   if (!props.wakeLockSupported) return t('settings.keepAwakeUnsupported');
   if (!settings.keepAwake) return t('settings.keepAwakeHint');
-  if (!props.hasCalendar) return t('settings.wakeLockNeedsCalendar');
+  if (!props.hasTarget) return t('settings.wakeLockNeedsSunrise');
   return t(props.wakeLockActive ? 'settings.wakeLockActive' : 'settings.wakeLockInactive');
 });
 

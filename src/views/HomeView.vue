@@ -2,7 +2,7 @@
   <v-main class="home">
     <div class="home__screen" :class="{ 'home__screen--countdown': shown }" :inert="asleep">
       <header class="home__header">
-        <div v-if="calendar.hasData" class="home__notices">
+        <div v-if="calendar.hasData || shown" class="home__notices">
           <SleepOverlay v-if="sleep.phase.value === 'warning'" :seconds-left="sleep.warningSecondsLeft.value" />
           <CountdownNotices v-if="hasNotices && !compactNotices" />
         </div>
@@ -20,6 +20,7 @@
           </v-card>
         </v-dialog>
 
+        <ProfileSwitchButton v-if="profiles.showSwitch && shown" :dimmed="dimmed" :sunrise="sunrise" />
         <v-btn
           class="home__settings"
           :class="{ 'home__settings--dim': dimmed }"
@@ -30,7 +31,7 @@
         />
       </header>
 
-      <WelcomeCard v-if="!calendar.calendar" />
+      <WelcomeCard v-if="!calendar.calendar && !shown" @manual="sunriseEditOpen = true" />
       <CountdownDisplay
         v-else-if="shown"
         :target="shown.time"
@@ -45,7 +46,10 @@
         :sunrise="sunrise ?? undefined"
         :sunrise-label="steps.list.sunriseLabel"
         :peeking="peek.isPeeking.value"
+        :sunrise-edited="edited"
+        :sunrise-editable="settings.sunriseTapToEdit"
         @pointerdown="peek.startSwipe"
+        @edit-sunrise="sunriseEditOpen = true"
       >
         <template v-if="steps.hasSteps" #nav>
           <StepNav
@@ -59,11 +63,15 @@
           />
         </template>
       </CountdownDisplay>
-      <div v-else class="home__empty">{{ $t('countdown.noTime') }}</div>
+      <div v-else class="home__empty">
+        <p>{{ $t('countdown.noTime') }}</p>
+        <v-btn variant="tonal" :prepend-icon="mdiClockEditOutline" @click="sunriseEditOpen = true">{{ $t('sunrise.manualEntry') }}</v-btn>
+      </div>
     </div>
 
     <SleepOverlay v-if="asleep" @wake="activity.touch" />
 
+    <SunriseEditDialog v-model="sunriseEditOpen" />
     <SettingsDialog v-model="settingsOpen" :now="now" :wake-lock-supported="wakeLock.supported" :wake-lock-active="wakeLock.active.value" />
   </v-main>
 </template>
@@ -72,10 +80,12 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
-import { mdiAlertOutline, mdiClose, mdiCogOutline } from '@mdi/js';
+import { mdiAlertOutline, mdiClockEditOutline, mdiClose, mdiCogOutline } from '@mdi/js';
 import { useCalendarStore } from '@/stores/calendar';
 import { useSettingsStore } from '@/stores/settings';
 import { useStepsStore } from '@/stores/steps';
+import { useProfilesStore } from '@/stores/profiles';
+import { useProfileAutoReturn } from '@/composables/useProfileAutoReturn';
 import { useNow } from '@/composables/useNow';
 import { useWakeLock } from '@/composables/useWakeLock';
 import { useAutoSleep } from '@/composables/useAutoSleep';
@@ -91,6 +101,8 @@ import SleepOverlay from '@/components/SleepOverlay.vue';
 import CountdownNotices from '@/components/CountdownNotices.vue';
 import WelcomeCard from '@/components/WelcomeCard.vue';
 import StepNav from '@/components/steps/StepNav.vue';
+import SunriseEditDialog from '@/components/SunriseEditDialog.vue';
+import ProfileSwitchButton from '@/components/profiles/ProfileSwitchButton.vue';
 
 const { t } = useI18n();
 const calendar = useCalendarStore();
@@ -111,7 +123,10 @@ const now = useNow(() => ({
   finalSeconds: settings.finalRefreshSeconds
 }));
 
-const { plan, liveIndex, liveStep, lastStep, sunrise, hebrewDate } = useStepPlan(now);
+const { plan, liveIndex, liveStep, lastStep, sunrise, hebrewDate, edited } = useStepPlan(now);
+const profiles = useProfilesStore();
+useProfileAutoReturn(now, sunrise);
+const sunriseEditOpen = ref(false);
 
 const peek = useStepPeek({
   liveIndex,
@@ -149,7 +164,7 @@ const sleep = useAutoSleep(
 );
 
 const asleep = computed(() => sleep.phase.value === 'asleep');
-const keepAwake = computed(() => settings.keepAwake && calendar.hasData && !asleep.value);
+const keepAwake = computed(() => settings.keepAwake && !!liveStep.value && !asleep.value);
 const wakeLock = useWakeLock(keepAwake);
 </script>
 
@@ -177,6 +192,8 @@ const wakeLock = useWakeLock(keepAwake);
 .home__empty {
   flex: 1;
   display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
   align-items: center;
   justify-content: center;
   padding: 2rem calc(1rem + env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom))

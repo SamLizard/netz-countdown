@@ -57,6 +57,17 @@ watch(choice, (value) => {
   else settings.farRefreshSeconds = clampFarRefresh(custom.value);
 });
 
+// The value can change from outside (switching profile): show it.
+watch(
+  () => settings.farRefreshSeconds,
+  (value) => {
+    const shown = choice.value === CUSTOM ? custom.value : choice.value;
+    if (shown === value) return;
+    choice.value = isPreset(value) ? value : CUSTOM;
+    custom.value = value;
+  }
+);
+
 watch(custom, (value) => {
   if (choice.value === CUSTOM && inRange(value) === true) settings.farRefreshSeconds = value;
 });

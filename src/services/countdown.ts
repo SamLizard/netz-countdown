@@ -1,7 +1,7 @@
-import type { CountdownTarget, SleepPhase, ZmanimData } from '@/types';
+import type { CountdownTarget, SleepPhase } from '@/types';
 import { t } from '@/i18n';
-import { hebrewDateFor, sunriseFor } from './calendarParser';
 import { DEFAULT_FINAL_SECONDS } from './refresh';
+import { addDays, sunriseOn, type SunriseSource } from './sunrise';
 
 /** How long after sunrise the "late" display stays before switching to tomorrow. */
 export const LATE_WINDOW_SECONDS = 2 * 60 * 60;
@@ -121,15 +121,10 @@ export function sleepPhase(nowMs: number, targetMs: number, lastTouchMs: number)
 
 /**
  * Today's sunrise, kept for LATE_WINDOW_SECONDS after it passes; then tomorrow's.
- * Returns null when there is nothing left to count down to.
+ * Times typed by the user replace the calendar's for their day. Returns null when there is nothing to count down to.
  */
-export function resolveTarget(data: ZmanimData, now: Date): CountdownTarget | null {
-  const today = sunriseFor(data, now);
-  if (today && secondsUntil(today, now) > -LATE_WINDOW_SECONDS) {
-    return { date: today, hebrewDate: hebrewDateFor(data, now) };
-  }
-
-  const tomorrowDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const tomorrow = sunriseFor(data, tomorrowDay);
-  return tomorrow ? { date: tomorrow, hebrewDate: hebrewDateFor(data, tomorrowDay) } : null;
+export function resolveTarget(source: SunriseSource, now: Date): CountdownTarget | null {
+  const today = sunriseOn(source, now);
+  if (today && secondsUntil(today.date, now) > -LATE_WINDOW_SECONDS) return today;
+  return sunriseOn(source, addDays(now, 1));
 }

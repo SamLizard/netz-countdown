@@ -12,9 +12,11 @@
       <v-card-text class="settings-body">
         <LanguageSelection />
         <CalendarSection :now="now" class="settings-section" />
+        <SunriseSection :now="now" class="settings-section" />
+        <ProfilesSection class="settings-section" />
         <StepsSettingsSection class="settings-section" />
         <DisplaySettings />
-        <ScreenSettings :wake-lock-supported="wakeLockSupported" :wake-lock-active="wakeLockActive" :has-calendar="calendar.hasData" />
+        <ScreenSettings :wake-lock-supported="wakeLockSupported" :wake-lock-active="wakeLockActive" :has-target="hasTarget" />
 
         <template v-if="!isStandalone">
           <v-btn block color="primary" variant="tonal" :prepend-icon="mdiCellphoneArrowDown" @click="guideOpen = true">
@@ -28,21 +30,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { mdiCellphoneArrowDown, mdiClose } from '@mdi/js';
 import { useInstallPrompt } from '@/composables/useInstallPrompt';
-import { useCalendarStore } from '@/stores/calendar';
+import { useSunriseStore } from '@/stores/sunrise';
+import { resolveTarget } from '@/services/countdown';
 import CalendarSection from './CalendarSection.vue';
 import DisplaySettings from './DisplaySettings.vue';
 import InstallGuideDialog from './InstallGuideDialog.vue';
 import LanguageSelection from './LanguageSelection.vue';
 import ScreenSettings from './ScreenSettings.vue';
 import StepsSettingsSection from './steps/StepsSettingsSection.vue';
+import SunriseSection from './SunriseSection.vue';
+import ProfilesSection from './profiles/ProfilesSection.vue';
 
-defineProps<{ now: Date; wakeLockSupported: boolean; wakeLockActive: boolean }>();
+const props = defineProps<{ now: Date; wakeLockSupported: boolean; wakeLockActive: boolean }>();
 const open = defineModel<boolean>({ required: true });
 
-const calendar = useCalendarStore();
+const sunriseStore = useSunriseStore();
+const hasTarget = computed(() => resolveTarget(sunriseStore.source, props.now) !== null);
 const { isStandalone } = useInstallPrompt();
 const guideOpen = ref(false);
 </script>
