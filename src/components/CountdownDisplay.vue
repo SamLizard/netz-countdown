@@ -1,8 +1,9 @@
 <template>
   <div class="countdown" :style="{ backgroundColor: background, '--countdown-text': textColor }">
-    <div class="countdown__main">
+    <div ref="mainEl" class="countdown__main">
       <div class="countdown__stage">
         <div
+          ref="valueEl"
           class="countdown__value"
           :class="{ 'countdown__value--far': hidden, 'countdown__value--peek': peeking }"
           :style="{ color: numberColor, '--value-width': Math.max(3, value.length * 0.66), '--fitted-width': fittedWidth }"
@@ -13,26 +14,35 @@
           </span>
         </div>
       </div>
-      <div class="countdown__caption">
-        <div class="countdown__label">
-          <template v-if="!label">{{ $t(late ? 'countdown.after' : 'countdown.until') }}</template>
-          <i18n-t v-else :keypath="late ? 'steps.since' : 'steps.until'" tag="span" scope="global">
-            <template #label><bdi dir="auto">{{ label }}</bdi></template>
-          </i18n-t>
-          <span v-if="isTomorrow">({{ $t('countdown.tomorrow') }})</span>
+      <div ref="captionEl" class="countdown__caption">
+        <div ref="labelEl" class="countdown__label" :style="labelStyle">
+          <span>
+            <template v-if="!label">{{ $t(late ? 'countdown.after' : 'countdown.until') }}</template>
+            <i18n-t v-else :keypath="late ? 'steps.since' : 'steps.until'" tag="span" scope="global">
+              <template #label><bdi dir="auto">{{ label }}</bdi></template>
+            </i18n-t>
+            <span v-if="isTomorrow"> ({{ $t('countdown.tomorrow') }})</span>
+          </span>
+          <span class="countdown__width-probe" aria-hidden="true">
+            <span ref="labelProbe" class="countdown__label-probe">{{ labelText }}</span>
+          </span>
         </div>
-        <div v-if="hebrewDate" class="countdown__hebrew" dir="rtl">{{ hebrewDate }}</div>
+        <div v-if="hebrewDate" ref="hebrewEl" class="countdown__hebrew" dir="rtl">{{ hebrewDate }}</div>
       </div>
       <slot name="nav" />
     </div>
 
     <div class="countdown__footer">
       <div class="countdown__times">
-        <span v-if="label"><bdi dir="auto">{{ label }}</bdi> <b dir="ltr">{{ targetClock }}</b></span>
-        <span v-else><span>{{ $t('countdown.target') }}</span> <b dir="ltr">{{ targetClock }}</b></span>
+        <span v-if="label">
+          <bdi dir="auto">{{ label }}</bdi> <SunriseClock :clock="targetClock" v-bind="targetFlags" @edit="emit('editSunrise')" />
+        </span>
+        <span v-else>
+          <span>{{ $t('countdown.target') }}</span> <SunriseClock :clock="targetClock" v-bind="targetFlags" @edit="emit('editSunrise')" />
+        </span>
         <span><span>{{ $t('countdown.now') }}</span> <b dir="ltr">{{ nowClock }}</b></span>
         <span v-if="sunriseClock" class="countdown__extra">
-          <bdi dir="auto">{{ sunriseLabel || $t('countdown.target') }}</bdi> <b dir="ltr">{{ sunriseClock }}</b>
+          <bdi dir="auto">{{ sunriseLabel || $t('countdown.target') }}</bdi> <SunriseClock :clock="sunriseClock" :edited="sunriseEdited" :editable="sunriseEditable" @edit="emit('editSunrise')" />
         </span>
       </div>
     </div>
@@ -41,6 +51,10 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useLabelFit } from '@/composables/useLabelFit';
+import { LABEL_LINE_HEIGHT } from '@/services/labelFit';
+import SunriseClock from './SunriseClock.vue';
 import { colorFor, digitsHidden, formatClock, formatDuration, secondsUntil } from '@/services/countdown';
 
 const props = defineProps<{
@@ -63,7 +77,13 @@ const props = defineProps<{
   sunriseLabel?: string | null;
   /** The user is looking at another step than the live one: digits always shown, number at 70 %. */
   peeking?: boolean;
+  /** The sunrise time was typed by the user (pencil mark). */
+  sunriseEdited?: boolean;
+  /** Tapping the sunrise time opens its editor. */
+  sunriseEditable?: boolean;
 }>();
+const emit = defineEmits<{ editSunrise: [] }>();
+const { t } = useI18n();
 
 const remaining = computed(() => secondsUntil(props.target, props.now));
 const late = computed(() => remaining.value <= 0);
@@ -108,6 +128,41 @@ const targetClock = computed(() => formatClock(props.target));
 const nowClock = computed(() => formatClock(props.now, props.stepSeconds < 60));
 const sunriseClock = computed(() =>
   props.sunrise && props.sunrise.getTime() !== props.target.getTime() ? formatClock(props.sunrise) : ''
+);
+/** Without a separate sunrise clock, the target clock is the sunrise one. */
+const targetFlags = computed(() =>
+  sunriseClock.value ? { edited: false, editable: false } : { edited: props.sunriseEdited, editable: props.sunriseEditable }
+);
+
+// Largest label that keeps every other element in place (services/labelFit.ts).
+const mainEl = ref<HTMLElement>();
+const labelEl = ref<HTMLElement>();
+const captionEl = ref<HTMLElement>();
+const valueEl = ref<HTMLElement>();
+const hebrewEl = ref<HTMLElement>();
+const labelProbe = ref<HTMLElement>();
+const labelText = computed(() => {
+  const text = props.label
+    ? t(late.value ? 'steps.since' : 'steps.until', { label: props.label })
+    : t(late.value ? 'countdown.after' : 'countdown.until');
+  return isTomorrow.value ? `${text} (${t('countdown.tomorrow')})` : text;
+});
+const labelFit = useLabelFit(
+  { main: mainEl, caption: captionEl, label: labelEl, value: valueEl, hebrew: hebrewEl, probe: labelProbe },
+  {
+    text: computed(() => `${labelText.value}|${props.hebrewDate ?? ''}`),
+    digits: value
+  }
+);
+const labelStyle = computed(() =>
+  labelFit.value
+    ? {
+        '--label-font': `${labelFit.value.font}px`,
+        '--label-box': `${labelFit.value.box}px`,
+        '--label-rise': `${labelFit.value.rise}px`,
+        '--label-line': LABEL_LINE_HEIGHT
+      }
+    : undefined
 );
 </script>
 
@@ -177,12 +232,27 @@ const sunriseClock = computed(() =>
   opacity: 0.7;
 }
 
+/*
+ * Sized by useLabelFit. The box grows upward by --label-rise into empty space under the digit glyphs,
+ * and the negative margin cancels it, so nothing else moves. The box does not depend on the text.
+ */
 .countdown__label {
-  margin-top: 0.5rem;
-  font-size: clamp(1rem, min(4.5vw, 5dvh), 1.8rem);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--label-box, auto);
+  margin-top: calc(0.5rem - var(--label-rise, 0px));
+  font-size: var(--label-font, clamp(1rem, min(4.5vw, 5dvh), 1.8rem));
   font-weight: 500;
+  line-height: var(--label-line, 1.5);
   text-align: center;
   color: var(--countdown-text);
+}
+
+.countdown__width-probe > .countdown__label-probe {
+  letter-spacing: normal;
+  white-space: nowrap;
 }
 
 .countdown__hebrew {
@@ -252,7 +322,8 @@ const sunriseClock = computed(() =>
     flex: none;
     flex-wrap: wrap;
     justify-content: center;
-    align-items: baseline;
+    /* Centered, not baseline: a bigger label must not make the row taller than its slot. */
+    align-items: center;
     gap: 0 0.75rem;
     width: 100%;
   }
@@ -261,6 +332,11 @@ const sunriseClock = computed(() =>
   .countdown__hebrew {
     margin-top: 0;
     font-size: 1rem;
+  }
+
+  .countdown__label {
+    margin-top: calc(0px - var(--label-rise, 0px));
+    font-size: var(--label-font, 1rem);
   }
 
   .countdown__times {

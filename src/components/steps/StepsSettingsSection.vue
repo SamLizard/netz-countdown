@@ -8,6 +8,7 @@
     <v-btn block variant="tonal" color="primary" :prepend-icon="mdiFormatListNumbered" @click="editorOpen = true">
       {{ $t(steps.hasSteps ? 'steps.editSteps' : 'steps.addSteps') }}
     </v-btn>
+    <ProfileLinkSwitch group="steps" class="mt-2" />
     <StepsEditorDialog v-model="editorOpen" />
   </div>
 </template>
@@ -17,6 +18,7 @@ import { ref } from 'vue';
 import { mdiFormatListNumbered } from '@mdi/js';
 import { useStepsStore } from '@/stores/steps';
 import StepsEditorDialog from './StepsEditorDialog.vue';
+import ProfileLinkSwitch from '../profiles/ProfileLinkSwitch.vue';
 
 const steps = useStepsStore();
 const editorOpen = ref(false);

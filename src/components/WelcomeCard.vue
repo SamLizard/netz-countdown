@@ -9,15 +9,22 @@
           <v-icon :icon="mdiShieldLockOutline" size="small" class="me-1" />{{ $t('calendar.privacy') }}
         </p>
         <CalendarImport :label="$t('calendar.import')" />
+        <v-divider class="my-5" />
+        <p class="text-body-2 text-medium-emphasis mb-3">{{ $t('sunrise.manualHint') }}</p>
+        <v-btn block variant="tonal" :prepend-icon="mdiClockEditOutline" @click="emit('manual')">
+          {{ $t('sunrise.manualEntry') }}
+        </v-btn>
       </v-card-text>
     </v-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { mdiShieldLockOutline } from '@mdi/js';
+import { mdiClockEditOutline, mdiShieldLockOutline } from '@mdi/js';
 import CalendarImport from './CalendarImport.vue';
 import StorageNotice from './StorageNotice.vue';
+
+const emit = defineEmits<{ manual: [] }>();
 </script>
 
 <style scoped>

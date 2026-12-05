@@ -26,6 +26,7 @@
       variant="outlined"
       density="comfortable"
     />
+    <ProfileLinkSwitch group="display" class="mt-2" />
   </section>
 </template>
 
@@ -33,6 +34,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@/stores/settings';
+import ProfileLinkSwitch from './profiles/ProfileLinkSwitch.vue';
 
 const settings = useSettingsStore();
 const { t } = useI18n();

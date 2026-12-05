@@ -33,6 +33,8 @@ export type SleepPhase = 'awake' | 'warning' | 'asleep';
 export interface CountdownTarget {
   date: Date;
   hebrewDate?: string;
+  /** The sunrise time was typed by the user for this day. */
+  edited: boolean;
 }
 
 /** A named time relative to the day's visible sunrise (docs/specs/RELATIVE_TIMES.md). */

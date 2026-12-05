@@ -12,6 +12,8 @@
       <v-card-text class="settings-body">
         <LanguageSelection />
         <CalendarSection :now="now" class="settings-section" />
+        <SunriseSection :now="now" class="settings-section" />
+        <ProfilesSection class="settings-section" />
         <StepsSettingsSection class="settings-section" />
         <DisplaySettings />
         <ScreenSettings
@@ -19,7 +21,7 @@
           :wake-lock-active="wakeLockActive"
           :wake-lock-denied="wakeLockDenied"
           :wake-lock-trace="wakeLockTrace"
-          :has-calendar="calendar.hasData"
+          :has-target="hasTarget"
         />
 
         <template v-if="!isStandalone">
@@ -37,20 +39,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { mdiCellphoneArrowDown, mdiClose } from '@mdi/js';
 import { useInstallPrompt } from '@/composables/useInstallPrompt';
-import { useCalendarStore } from '@/stores/calendar';
+import { useSunriseStore } from '@/stores/sunrise';
+import { resolveTarget } from '@/services/countdown';
 import CalendarSection from './CalendarSection.vue';
 import DisplaySettings from './DisplaySettings.vue';
 import InstallGuideDialog from './InstallGuideDialog.vue';
 import LanguageSelection from './LanguageSelection.vue';
 import ScreenSettings from './ScreenSettings.vue';
 import StepsSettingsSection from './steps/StepsSettingsSection.vue';
+import SunriseSection from './SunriseSection.vue';
+import ProfilesSection from './profiles/ProfilesSection.vue';
 
 declare const __APP_BUILD__: string;
 
-defineProps<{
+const props = defineProps<{
   now: Date;
   wakeLockSupported: boolean;
   wakeLockActive: boolean;
@@ -59,7 +64,8 @@ defineProps<{
 }>();
 const open = defineModel<boolean>({ required: true });
 
-const calendar = useCalendarStore();
+const sunriseStore = useSunriseStore();
+const hasTarget = computed(() => resolveTarget(sunriseStore.source, props.now) !== null);
 const { isStandalone } = useInstallPrompt();
 const guideOpen = ref(false);
 const build = __APP_BUILD__;

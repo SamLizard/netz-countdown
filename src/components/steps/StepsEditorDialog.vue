@@ -87,7 +87,7 @@ import {
   mdiShareVariantOutline
 } from '@mdi/js';
 import type { RelativeStep, StepsList } from '@/types';
-import { useCalendarStore } from '@/stores/calendar';
+import { useSunriseStore } from '@/stores/sunrise';
 import { useStepsStore } from '@/stores/steps';
 import { resolveTarget } from '@/services/countdown';
 import { MAX_STEPS, NAME_MAX, SUNRISE_ID, sunriseDisplayLabel } from '@/services/steps';
@@ -100,14 +100,14 @@ import StepsFileActions from './StepsFileActions.vue';
 const open = defineModel<boolean>({ required: true });
 
 const { t, locale } = useI18n();
-const calendar = useCalendarStore();
+const sunriseStore = useSunriseStore();
 const steps = useStepsStore();
 const files = ref<InstanceType<typeof StepsFileActions>>();
 
 // The day the home screen uses (today, or tomorrow after the late window), fixed while the dialog is open.
 const openedAt = ref(new Date());
 watch(open, (value) => value && (openedAt.value = new Date()));
-const sunrise = computed(() => (calendar.calendar ? resolveTarget(calendar.calendar.data, openedAt.value)?.date ?? null : null));
+const sunrise = computed(() => resolveTarget(sunriseStore.source, openedAt.value)?.date ?? null);
 const dayLabel = computed(() => sunrise.value?.toLocaleDateString(locale.value, { weekday: 'long', day: 'numeric', month: 'long' }) ?? '');
 
 const rows = computed(() =>

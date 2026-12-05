@@ -1,25 +1,22 @@
 import { defineStore } from 'pinia';
-import { ref, watch } from 'vue';
+import { computed, ref, watch, type WritableComputedRef } from 'vue';
 import { i18n, isLocale, RTL_LOCALES, type LocaleCode } from '@/i18n';
-import { DEFAULT_FINAL_SECONDS, MAX_FINAL_SECONDS, MIN_FINAL_SECONDS } from '@/services/refresh';
+import { groupOf, normalizeProfile, otherProfile, SETTINGS_GROUPS, type ProfileGroup, type ProfileSettings } from '@/services/profiles';
+import { useProfilesStore } from './profiles';
+
+export { FAR_REFRESH_MAX, FAR_REFRESH_MIN, clampFarRefresh } from '@/services/refresh';
 
 const STORAGE_KEY = 'netz.settings.v1';
 
-/** Allowed range for the "refresh while sunrise is far" step, in seconds. */
-export const FAR_REFRESH_MIN = 1;
-export const FAR_REFRESH_MAX = 3600;
-
-interface SavedSettings {
+/**
+ * Stored shape. The flat profile fields (from before profiles existed) are still written with the active
+ * profile's values, so an older cached version of the app keeps working.
+ */
+interface SavedSettings extends Partial<ProfileSettings> {
   locale: LocaleCode;
-  blackBackground: boolean;
-  keepAwake: boolean;
-  warningMinutes: number;
-  hideFarDigits: boolean;
-  farRefreshSeconds: number;
-  finalRefreshSeconds: number;
-  dimWhenIdle: boolean;
-  autoSleep: boolean;
   storageNoticeDismissed: boolean;
+  sunriseTapToEdit: boolean;
+  profiles: [ProfileSettings, ProfileSettings];
 }
 
 function load(): Partial<SavedSettings> {
@@ -36,46 +33,70 @@ function defaultLocale(): LocaleCode {
   return isLocale(language) ? language : 'en';
 }
 
-export function clampFarRefresh(value: unknown): number {
-  const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(FAR_REFRESH_MAX, Math.max(FAR_REFRESH_MIN, n)) : 60;
+/** Existing users: the second profile starts as an exact copy of their current settings. */
+function loadProfiles(saved: Partial<SavedSettings>): [ProfileSettings, ProfileSettings] {
+  if (Array.isArray(saved.profiles) && saved.profiles.length === 2) {
+    return [normalizeProfile(saved.profiles[0]), normalizeProfile(saved.profiles[1])];
+  }
+  return [normalizeProfile(saved), normalizeProfile(saved)];
 }
 
 export const useSettingsStore = defineStore('settings', () => {
   const saved = load();
-
+  const profileState = useProfilesStore();
   const locale = ref<LocaleCode>(isLocale(saved.locale) ? saved.locale : defaultLocale());
-  const blackBackground = ref(saved.blackBackground ?? true);
-  const keepAwake = ref(saved.keepAwake ?? true);
-  const warningMinutes = ref(saved.warningMinutes ?? 8);
-  const hideFarDigits = ref(saved.hideFarDigits ?? false);
-  const farRefreshSeconds = ref(clampFarRefresh(saved.farRefreshSeconds ?? 60));
-  const savedFinal = saved.finalRefreshSeconds;
-  const finalRefreshSeconds = ref(
-    typeof savedFinal === 'number' && Number.isInteger(savedFinal) && savedFinal >= MIN_FINAL_SECONDS && savedFinal <= MAX_FINAL_SECONDS
-      ? savedFinal : DEFAULT_FINAL_SECONDS
-  );
-  const dimWhenIdle = ref(saved.dimWhenIdle ?? false);
-  const autoSleep = ref(saved.autoSleep ?? false);
   const storageNoticeDismissed = ref(saved.storageNoticeDismissed ?? false);
+  const sunriseTapToEdit = ref(saved.sunriseTapToEdit === true);
+  const profiles = ref<[ProfileSettings, ProfileSettings]>(loadProfiles(saved));
+
+  /** A setting of the profile in use. Writing it also writes the other profile when the group is linked. */
+  function field<K extends keyof ProfileSettings>(key: K): WritableComputedRef<ProfileSettings[K]> {
+    return computed({
+      get: () => profiles.value[profileState.active][key],
+      set: (value) => {
+        profiles.value[profileState.active][key] = value;
+        if (profileState.links[groupOf(key)]) profiles.value[profileState.other][key] = value;
+      }
+    });
+  }
+
+  const blackBackground = field('blackBackground');
+  const keepAwake = field('keepAwake');
+  const warningMinutes = field('warningMinutes');
+  const hideFarDigits = field('hideFarDigits');
+  const farRefreshSeconds = field('farRefreshSeconds');
+  const finalRefreshSeconds = field('finalRefreshSeconds');
+  const dimWhenIdle = field('dimWhenIdle');
+  const autoSleep = field('autoSleep');
+
+  /** True when the two profiles differ in this group. */
+  function groupDiffers(group: Exclude<ProfileGroup, 'steps'>): boolean {
+    const [a, b] = profiles.value;
+    return SETTINGS_GROUPS[group].some((key) => a[key] !== b[key]);
+  }
+
+  /** Gives the other profile the values of the profile in use for this group. */
+  function copyGroupToOther(group: Exclude<ProfileGroup, 'steps'>) {
+    const from = profiles.value[profileState.active];
+    const to = profiles.value[otherProfile(profileState.active)];
+    const copy = <K extends keyof ProfileSettings>(key: K) => (to[key] = from[key]);
+    SETTINGS_GROUPS[group].forEach(copy);
+  }
 
   watch(
-    [locale, blackBackground, keepAwake, warningMinutes, hideFarDigits, farRefreshSeconds, finalRefreshSeconds, dimWhenIdle, autoSleep, storageNoticeDismissed],
+    [locale, storageNoticeDismissed, sunriseTapToEdit, profiles, () => profileState.active],
     () => {
       const value: SavedSettings = {
+        ...profiles.value[profileState.active],
         locale: locale.value,
-        blackBackground: blackBackground.value,
-        keepAwake: keepAwake.value,
-        warningMinutes: warningMinutes.value,
-        hideFarDigits: hideFarDigits.value,
-        farRefreshSeconds: farRefreshSeconds.value,
-        finalRefreshSeconds: finalRefreshSeconds.value,
-        dimWhenIdle: dimWhenIdle.value,
-        autoSleep: autoSleep.value,
-        storageNoticeDismissed: storageNoticeDismissed.value
+        storageNoticeDismissed: storageNoticeDismissed.value,
+        sunriseTapToEdit: sunriseTapToEdit.value,
+        profiles: profiles.value
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-    }
+    },
+    // Immediate: data migrated from the old shape is stored at once.
+    { deep: true, immediate: true }
   );
 
   // Apply the language to vue-i18n (and so to Vuetify through its adapter) and to the document.
@@ -92,6 +113,9 @@ export const useSettingsStore = defineStore('settings', () => {
 
   return {
     locale,
+    storageNoticeDismissed,
+    sunriseTapToEdit,
+    profiles,
     blackBackground,
     keepAwake,
     warningMinutes,
@@ -100,6 +124,7 @@ export const useSettingsStore = defineStore('settings', () => {
     finalRefreshSeconds,
     dimWhenIdle,
     autoSleep,
-    storageNoticeDismissed
+    groupDiffers,
+    copyGroupToOther
   };
 });

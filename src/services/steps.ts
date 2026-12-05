@@ -1,6 +1,7 @@
-import type { PlannedStep, RelativeStep, StepsList, ZmanimData } from '@/types';
+import type { PlannedStep, RelativeStep, StepsList } from '@/types';
 import { t } from '@/i18n';
 import { resolveTarget, secondsUntil } from './countdown';
+import type { SunriseSource } from './sunrise';
 
 /** Offsets in seconds from sunrise: up to 120 min before, 60 min after. */
 export const OFFSET_MIN = -7200;
@@ -137,12 +138,12 @@ export function currentIndex(plan: PlannedStep[], now: Date): number {
 
 /** Plan for the day `resolveTarget` picks (today until sunrise + 2 h, then tomorrow). */
 export function resolvePlan(
-  data: ZmanimData,
+  source: SunriseSource,
   list: StepsList,
   now: Date,
   sunriseWarningSeconds: number
-): { plan: PlannedStep[]; sunrise: Date; hebrewDate?: string } | null {
-  const target = resolveTarget(data, now);
+): { plan: PlannedStep[]; sunrise: Date; hebrewDate?: string; edited: boolean } | null {
+  const target = resolveTarget(source, now);
   if (!target) return null;
-  return { plan: buildPlan(list, target.date, sunriseWarningSeconds), sunrise: target.date, hebrewDate: target.hebrewDate };
+  return { plan: buildPlan(list, target.date, sunriseWarningSeconds), sunrise: target.date, hebrewDate: target.hebrewDate, edited: target.edited };
 }
