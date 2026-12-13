@@ -130,6 +130,7 @@
     "dialogTitle": "Heure du netz",
     "dialogHint": "Pour aujourd'hui ou demain seulement, par exemple dans une autre ville. Le calendrier ne change pas, et les étapes de prière suivent cette heure.",
     "time": "Heure du netz",
+    "seconds": "Secondes",
     "calendarTime": "Heure du calendrier : {time}",
     "noCalendarTime": "Pas d'heure dans le calendrier pour ce jour.",
     "invalid": "Saisissez une heure, par exemple 06:20",

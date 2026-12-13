@@ -130,6 +130,7 @@
     "dialogTitle": "Sunrise time",
     "dialogHint": "For today or tomorrow only, for example in another city. The calendar itself does not change, and the prayer steps follow this time.",
     "time": "Sunrise time",
+    "seconds": "Seconds",
     "calendarTime": "Calendar time: {time}",
     "noCalendarTime": "No calendar time for this day.",
     "invalid": "Enter a time, for example 06:20",

@@ -8,18 +8,35 @@
           <v-btn :value="0">{{ $t('sunrise.today') }}</v-btn>
           <v-btn :value="1">{{ $t('sunrise.tomorrow') }}</v-btn>
         </v-btn-toggle>
-        <v-text-field
-          v-model="time"
-          type="time"
-          step="1"
-          :label="$t('sunrise.time')"
-          :hint="calendarClock ? $t('sunrise.calendarTime', { time: calendarClock }) : $t('sunrise.noCalendarTime')"
-          :error-messages="touched && !valid ? [$t('sunrise.invalid')] : []"
-          persistent-hint
-          variant="outlined"
-          dir="ltr"
-          @blur="touched = true"
-        />
+        <!-- Separate seconds: iPhone time pickers ignore step="1" and only offer hours and minutes. -->
+        <div class="time-row" dir="ltr">
+          <v-text-field
+            v-model="hoursMinutes"
+            type="time"
+            :label="$t('sunrise.time')"
+            :error="touched && !hmValid"
+            hide-details
+            variant="outlined"
+            class="time-row__hm"
+            @blur="touched = true"
+          />
+          <v-text-field
+            v-model="seconds"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="59"
+            :label="$t('sunrise.seconds')"
+            :error="touched && !secondsValid"
+            hide-details
+            variant="outlined"
+            class="time-row__s"
+            @blur="touched = true"
+          />
+        </div>
+        <p class="text-caption mt-1 px-4" :class="touched && !valid ? 'text-error' : 'text-medium-emphasis'">
+          {{ touched && !valid ? $t('sunrise.invalid') : calendarClock ? $t('sunrise.calendarTime', { time: calendarClock }) : $t('sunrise.noCalendarTime') }}
+        </p>
         <v-alert v-if="valid && passed" type="info" variant="tonal" density="compact" class="mt-3">
           {{ $t('sunrise.passed') }}
         </v-alert>
@@ -50,7 +67,12 @@ const store = useSunriseStore();
 
 const openedAt = ref(new Date());
 const dayOffset = ref<0 | 1>(0);
-const time = ref('');
+const hoursMinutes = ref('');
+const seconds = ref<string | number>('00');
+const hmValid = computed(() => /^\d{1,2}:\d{2}$/.test(hoursMinutes.value) && normalizeClock(hoursMinutes.value) !== null);
+const secondsValid = computed(() => /^\d{1,2}$/.test(String(seconds.value).trim()) && Number(seconds.value) <= 59);
+/** Full "HH:MM:SS" typed by the user, or '' when incomplete. */
+const time = computed(() => (hmValid.value && secondsValid.value ? `${hoursMinutes.value}:${String(Number(seconds.value)).padStart(2, '0')}` : ''));
 const touched = ref(false);
 
 const day = computed(() => addDays(openedAt.value, dayOffset.value));
@@ -74,7 +96,9 @@ function defaultOffset(now: Date): 0 | 1 {
 
 function fillTime() {
   touched.value = false;
-  time.value = store.overrides[dayKey.value] ?? calendarClock.value;
+  const [h = '', m = '', s = '00'] = (store.overrides[dayKey.value] ?? calendarClock.value).split(':');
+  hoursMinutes.value = h && m ? `${h}:${m}` : '';
+  seconds.value = s;
 }
 
 watch(open, (value) => {
@@ -102,6 +126,19 @@ function reset() {
 </script>
 
 <style scoped>
+.time-row {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.time-row__hm {
+  flex: 2;
+}
+
+.time-row__s {
+  flex: 1;
+}
+
 .day-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
