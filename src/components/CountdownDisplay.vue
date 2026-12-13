@@ -1,7 +1,7 @@
 <template>
   <div class="countdown" :style="{ backgroundColor: background, '--countdown-text': textColor }">
     <div ref="mainEl" class="countdown__main">
-      <div class="countdown__stage">
+      <div ref="stageEl" class="countdown__stage">
         <div
           ref="valueEl"
           class="countdown__value"
@@ -137,6 +137,7 @@ const targetFlags = computed(() =>
 // Largest label that keeps every other element in place (services/labelFit.ts).
 const mainEl = ref<HTMLElement>();
 const labelEl = ref<HTMLElement>();
+const stageEl = ref<HTMLElement>();
 const captionEl = ref<HTMLElement>();
 const valueEl = ref<HTMLElement>();
 const hebrewEl = ref<HTMLElement>();
@@ -148,7 +149,7 @@ const labelText = computed(() => {
   return isTomorrow.value ? `${text} (${t('countdown.tomorrow')})` : text;
 });
 const labelFit = useLabelFit(
-  { main: mainEl, caption: captionEl, label: labelEl, value: valueEl, hebrew: hebrewEl, probe: labelProbe },
+  { main: mainEl, stage: stageEl, caption: captionEl, label: labelEl, value: valueEl, hebrew: hebrewEl, probe: labelProbe },
   {
     text: computed(() => `${labelText.value}|${props.hebrewDate ?? ''}`),
     digits: value
@@ -322,8 +323,8 @@ const labelStyle = computed(() =>
     flex: none;
     flex-wrap: wrap;
     justify-content: center;
-    /* Centered, not baseline: a bigger label must not make the row taller than its slot. */
-    align-items: center;
+    /* Bottom: the Hebrew date stays where it was when the label grows upward. */
+    align-items: flex-end;
     gap: 0 0.75rem;
     width: 100%;
   }
