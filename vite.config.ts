@@ -36,8 +36,12 @@ export default defineConfig(({ command }) => ({
       strictMessage: false
     }),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
+      injectRegister: false,
+      includeManifestIcons: false,
       manifest: {
         name: 'Netz Countdown',
         short_name: 'Netz',
@@ -54,8 +58,8 @@ export default defineConfig(({ command }) => ({
           { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}']
       }
     })
   ],

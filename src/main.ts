@@ -17,3 +17,19 @@ app.use(vuetify);
 app.use(router);
 
 app.mount('#app');
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const swUrl = `${import.meta.env.BASE_URL}sw.js`;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register(swUrl, { scope: import.meta.env.BASE_URL, updateViaCache: 'none' })
+      .then((registration) => {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            registration.update().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {});
+  });
+}
