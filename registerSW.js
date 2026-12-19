@@ -1,1 +1,0 @@
-if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/netz-countdown/sw.js', { scope: '/netz-countdown/' })})}
